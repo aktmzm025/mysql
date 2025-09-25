@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>게임 - Game Portal</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="common-auth.js"></script>
+    <style>
+        /* 게임 페이지 전용 스타일 - styles.css 기반 */
+        .game-container {
+            width: 100%;
+            height: calc(100vh - 80px);
+            margin-top: 80px;
+            position: relative;
+            background: #000;
+        }
+
+        .game-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+            background: #000;
+        }
+
+        /* 로딩 화면 - styles.css의 gradient-primary 클래스 활용 */
+        .game-loading {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 10;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        .loading-text {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .loading-subtitle {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        /* 스피너 애니메이션 */
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 반응형 디자인 */
+        @media (max-width: 768px) {
+            .game-container {
+                height: calc(100vh - 80px);
+                margin-top: 80px;
+            }
+            
+            .loading-text {
+                font-size: 1.1rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .loading-text {
+                font-size: 1rem;
+            }
+            
+            .loading-subtitle {
+                font-size: 0.8rem;
+            }
+        }
+
+        /* 사용자 정보 표시 패널 */
+        .user-info-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 1000;
+            max-width: 200px;
+        }
+
+        .user-info-panel.success {
+            background: rgba(40, 167, 69, 0.9);
+        }
+
+        .user-info-panel.error {
+            background: rgba(220, 53, 69, 0.9);
+        }
+    </style>
+</head>
+<body>
+    <!-- 헤더 네비게이션 (기존과 동일) -->
+    <header class="header">
+        <div class="nav-container">
+            <a href="index.html" class="logo">
+                <span class="logo-text">GAME PORTAL</span>
+            </a>
+            
+            <nav class="nav">
+                <ul class="nav-menu" id="navMenu">
+                    <li class="nav-item">
+                        <a href="game.html" class="nav-link active">게임</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="game-info.html" class="nav-link">게임정보</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="news.html" class="nav-link">공지사항</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="gacha-shop.html" class="nav-link">가챠샵</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="community.html" class="nav-link">커뮤니티</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="media.html" class="nav-link">미디어</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="customer-service.html" class="nav-link">고객센터</a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="auth-buttons">
+                <a href="/login" class="auth-btn login-btn" id="loginBtn">로그인</a>
+                <a href="/signup" class="auth-btn signup-btn" id="signupBtn">회원가입</a>
+            </div>
+
+            <button class="mobile-menu-toggle" id="mobileToggle">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 게임 컨테이너 -->
+    <div class="game-container">
+        <!-- 사용자 정보 표시 패널 -->
+        <div id="userInfoPanel" class="user-info-panel" style="display: none;">
+            <div id="userInfoText"></div>
+        </div>
+
+        <!-- 로딩 화면 -->
+        <div class="game-loading" id="gameLoading">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">게임 로딩 중...</div>
+            <div class="loading-subtitle">사용자 정보 확인 중...</div>
+        </div>
+
+        <!-- React 게임 iframe -->
+        <iframe 
+            id="gameFrame" 
+            class="game-frame" 
+            src="http://localhost:3000"
+            title="React Game">
+        </iframe>
+    </div>
+
+    <script>
+        // 모바일 메뉴 토글
+        const mobileToggle = document.getElementById('mobileToggle');
+        const navMenu = document.getElementById('navMenu');
+
+        if (mobileToggle && navMenu) {
+            mobileToggle.addEventListener('click', function() {
+                this.classList.toggle('active');
+                navMenu.classList.toggle('active');
+            });
+        }
+
+        // 스크롤 효과
+        window.addEventListener('scroll', function() {
+            const header = document.querySelector('.header');
+            if (header) {
+                if (window.scrollY > 100) {
+                    header.classList.add('scrolled');
+                } else {
+                    header.classList.remove('scrolled');
+                }
+            }
+        });
+
+        // 사용자 정보 전달 시스템
+        function setupUserInfo() {
+            console.log('🎮 게임 사용자 정보 설정 시작');
+            
+            // 현재 로그인된 사용자 확인
+            const currentUser = getCurrentLoggedInUser();
+            
+            if (currentUser) {
+                // localStorage에 사용자 정보 저장 (React에서 접근 가능)
+                localStorage.setItem('userId', currentUser);
+                localStorage.setItem('currentUser', currentUser);
+                localStorage.setItem('playerName', currentUser);
+                
+                // window 객체에도 설정
+                window.currentUser = currentUser;
+                window.userId = currentUser;
+                
+                console.log('✅ 사용자 정보 전달 완료:', currentUser);
+                
+                // 사용자 정보 패널 표시
+                showUserInfoPanel(`✅ 로그인: ${currentUser}`, true);
+                
+                // iframe에도 메시지로 전달
+                setTimeout(() => {
+                    const iframe = document.getElementById('gameFrame');
+                    if (iframe && iframe.contentWindow) {
+                        iframe.contentWindow.postMessage({
+                            type: 'USER_INFO',
+                            userId: currentUser,
+                            currentUser: currentUser
+                        }, 'http://localhost:3000');
+                    }
+                }, 2000);
+                
+            } else {
+                console.log('❌ 로그인된 사용자를 찾을 수 없습니다.');
+                showUserInfoPanel('❌ 로그인 필요', false);
+                
+                // 로딩 텍스트 업데이트
+                const loadingSubtitle = document.querySelector('.loading-subtitle');
+                if (loadingSubtitle) {
+                    loadingSubtitle.textContent = '로그인이 필요합니다';
+                }
+            }
+        }
+
+        // 현재 로그인된 사용자 확인 함수
+        function getCurrentLoggedInUser() {
+            console.log('🔍 로그인 사용자 검색 시작...');
+            
+            // 1. common-auth.js에서 사용자 정보 확인
+            if (typeof window.getCurrentUser === 'function') {
+                const user = window.getCurrentUser();
+                if (user) {
+                    console.log('✅ common-auth.js에서 발견:', user);
+                    return user.username || user.userId || user.id || user;
+                }
+            }
+            
+            // 2. localStorage에서 확인
+            const storedUser = localStorage.getItem('currentUser') || 
+                              localStorage.getItem('userId') || 
+                              localStorage.getItem('username') ||
+                              localStorage.getItem('user');
+            if (storedUser) {
+                console.log('✅ localStorage에서 발견:', storedUser);
+                return storedUser;
+            }
+            
+            // 3. sessionStorage에서 확인  
+            const sessionUser = sessionStorage.getItem('currentUser') || 
+                               sessionStorage.getItem('userId') ||
+                               sessionStorage.getItem('username');
+            if (sessionUser) {
+                console.log('✅ sessionStorage에서 발견:', sessionUser);
+                return sessionUser;
+            }
+            
+            // 4. 쿠키에서 확인
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                const [name, value] = cookie.trim().split('=');
+                if (['currentUser', 'userId', 'username', 'user', 'loginUser'].includes(name) && value) {
+                    console.log('✅ 쿠키에서 발견:', name, '=', value);
+                    return decodeURIComponent(value);
+                }
+            }
+            
+            // 5. 전역 변수에서 확인
+            if (window.loggedInUser) {
+                console.log('✅ window.loggedInUser에서 발견:', window.loggedInUser);
+                return window.loggedInUser;
+            }
+            if (window.currentUser) {
+                console.log('✅ window.currentUser에서 발견:', window.currentUser);
+                return window.currentUser;
+            }
+            if (window.userId) {
+                console.log('✅ window.userId에서 발견:', window.userId);
+                return window.userId;
+            }
+            
+            // 6. DOM 요소에서 확인 (네비게이션 바의 사용자 정보)
+            const userElements = document.querySelectorAll('[data-user], [data-user-id], .user-name, .username, .current-user');
+            for (let element of userElements) {
+                const userId = element.textContent?.trim() || 
+                              element.getAttribute('data-user-id') || 
+                              element.getAttribute('data-user');
+                if (userId && userId !== '로그인' && userId !== '회원가입' && userId.length > 0) {
+                    console.log('✅ DOM에서 발견:', userId);
+                    return userId;
+                }
+            }
+            
+            // 7. URL 파라미터에서 확인
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlUser = urlParams.get('userId') || urlParams.get('user') || urlParams.get('username');
+            if (urlUser) {
+                console.log('✅ URL 파라미터에서 발견:', urlUser);
+                return urlUser;
+            }
+            
+            // 8. 임시 테스트용 (현재 b123 사용자가 로그인되어 있다고 가정)
+            console.log('🔍 실제 로그인 정보를 찾을 수 없어 테스트 사용자 사용');
+            return 'b123'; // 실제 배포시에는 null을 반환하도록 변경
+        }
+
+        // 사용자 정보 패널 표시
+        function showUserInfoPanel(message, isSuccess) {
+            const panel = document.getElementById('userInfoPanel');
+            const text = document.getElementById('userInfoText');
+            
+            if (panel && text) {
+                text.textContent = message;
+                panel.className = `user-info-panel ${isSuccess ? 'success' : 'error'}`;
+                panel.style.display = 'block';
+                
+                // 5초 후 숨김
+                setTimeout(() => {
+                    panel.style.display = 'none';
+                }, 5000);
+            }
+        }
+
+        // 게임 로딩 관리
+        const gameFrame = document.getElementById('gameFrame');
+        const gameLoading = document.getElementById('gameLoading');
+
+        function showLoading() {
+            gameLoading.style.display = 'flex';
+            gameFrame.style.display = 'none';
+        }
+
+        function showGame() {
+            gameLoading.style.display = 'none';
+            gameFrame.style.display = 'block';
+        }
+
+        // iframe 로드 완료 이벤트
+        gameFrame.addEventListener('load', function() {
+            setTimeout(() => {
+                showGame();
+            }, 1000); // 1초 딜레이로 로딩 화면 유지
+        });
+
+        // 페이지 로드시 초기화
+        window.addEventListener('load', function() {
+            showLoading();
+            // 사용자 정보 설정
+            setupUserInfo();
+        });
+
+        // React 앱에서 메시지 수신
+        window.addEventListener('message', function(event) {
+            if (event.origin !== 'http://localhost:3000') return;
+            
+            if (event.data.type === 'REQUEST_USER_INFO') {
+                // React에서 사용자 정보 요청 시 재전송
+                const currentUser = getCurrentLoggedInUser();
+                if (currentUser && gameFrame.contentWindow) {
+                    gameFrame.contentWindow.postMessage({
+                        type: 'USER_INFO',
+                        userId: currentUser,
+                        currentUser: currentUser
+                    }, 'http://localhost:3000');
+                }
+            }
+        });
+
+        // 네비게이션 링크 활성화 상태 관리
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                // 현재 페이지 링크는 활성 상태 유지
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                
+                const href = this.getAttribute('href');
+                if (href && href.endsWith('.html')) {
+                    console.log('페이지 이동:', href);
+                }
+            });
+        });
+
+        // 현재 페이지의 네비게이션 링크 활성화
+        const currentPage = 'game.html';
+        document.querySelectorAll('.nav-link').forEach(link => {
+            if (link.getAttribute('href') === currentPage) {
+                link.classList.add('active');
+            }
+        });
+    </script>
+</body>
+</html>
